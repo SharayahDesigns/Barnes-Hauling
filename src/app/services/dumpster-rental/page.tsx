@@ -16,8 +16,8 @@ import { createPageMetadata } from "@/lib/page-metadata";
 export const revalidate = 60;
 
 export const metadata = createPageMetadata(
-  "Dumpster rentals",
-  "Compare Barnes dumpster rental options: current prices, sizes, rental lengths, included weight, and what can go in each.",
+  "Dumpster Rental in Herriman, UT",
+  "Roll-off dumpster rentals in Herriman and the southwest Salt Lake valley. Compare 15- and 20-yard sizes, current prices, included weight, rental lengths, and what can go in each.",
   siteRoutes.dumpsterRental,
 );
 

@@ -10,8 +10,8 @@ import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = createPageMetadata(
-  "Contact",
-  "Get in touch with Barnes Hauling and Disposal. Send a message or email us and we'll get back to you as soon as we can.",
+  "Contact Us",
+  "Contact Barnes Hauling and Disposal in Herriman, UT. Call 385-246-4219 or send a message about a dumpster rental or junk removal.",
   siteRoutes.contact,
 );
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Anton, Barlow, Barlow_Condensed, Geist_Mono } from "next/font/google";
 
 import { AuthRedirectListener } from "@/components/auth/auth-redirect-listener";
+import { LocalBusinessSchema } from "@/components/seo/local-business-schema";
 import { HideOnAdmin } from "@/components/site/hide-on-admin";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
@@ -40,7 +41,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
   title: {
-    default: `${businessConfig.identity.name.value} | Hauling & Dumpster Rentals`,
+    default: `Dumpster Rental & Junk Removal in Herriman, UT | ${businessConfig.identity.name.value}`,
     template: `%s | ${businessConfig.identity.name.value}`,
   },
   description:
@@ -96,6 +97,7 @@ export default function RootLayout({
       className={`${anton.variable} ${barlowCondensed.variable} ${barlow.variable} ${geistMono.variable}`}
     >
       <body>
+        <LocalBusinessSchema />
         <AuthRedirectListener />
         <a className="skip-link" href="#main-content">
           Skip to main content

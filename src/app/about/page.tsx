@@ -15,8 +15,8 @@ import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = createPageMetadata(
-  "About",
-  "Barnes Hauling and Disposal keeps hauling and dumpster rentals simple with upfront pricing, dependable service, and responsible disposal.",
+  "About Our Herriman Hauling Company",
+  "Herriman-based Barnes Hauling and Disposal keeps hauling and dumpster rentals simple with upfront pricing, dependable service, and responsible disposal.",
   siteRoutes.about,
 );
 

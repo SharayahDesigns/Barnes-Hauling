@@ -2526,7 +2526,7 @@ function StepReview({
               I understand and accept these terms.
             </span>
             <span className={styles.checkLabelText}>
-              A full rental agreement copy will be emailed to you after payment.
+              After payment, you’ll sign the full rental agreement online. It’s filled in from your booking.
             </span>
           </label>
         </div>

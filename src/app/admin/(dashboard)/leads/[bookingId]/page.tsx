@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { markRentalAgreementSignedOnPaper } from "@/lib/agreements/actions";
 import { createPageMetadata } from "@/lib/page-metadata";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,6 +30,15 @@ type BookingDetailRow = {
   customer_instructions: string | null;
   agreement_version: string | null;
   agreement_accepted_at: string | null;
+  rental_agreements: {
+    status: "pending" | "signed_online" | "signed_on_paper";
+    signer_name: string | null;
+    signed_at: string | null;
+    paper_marked_at: string | null;
+    signed_content: string | null;
+    signed_content_sha256: string | null;
+    signer_ip: string | null;
+  } | null;
   customers: {
     first_name: string;
     last_name: string;
@@ -213,7 +223,7 @@ export default async function BookingDetailPage({
   const { bookingId } = await params;
   const supabase = createAdminClient();
   const bookingSelect =
-    "id, booking_number, status, created_at, scheduled_start_at, scheduled_end_at, customer_instructions, agreement_version, agreement_accepted_at, customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(address_line_1, address_line_2, city, region, postal_code, latitude, longitude, delivery_distance_miles, delivery_surcharge_cents), service_items(name), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number), payments(status, amount_cents, currency_code, card_on_file, is_test_mode, succeeded_at, stripe_payment_intent_id, metadata), dumpster_assignments(status, starts_at, ends_at, dumpsters(asset_number, dumpster_sizes(name))), files(id, bucket_id, object_path, original_filename, created_at, category, description)";
+    "id, booking_number, status, created_at, scheduled_start_at, scheduled_end_at, customer_instructions, agreement_version, agreement_accepted_at, rental_agreements(status, signer_name, signed_at, paper_marked_at, signed_content, signed_content_sha256, signer_ip), customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(address_line_1, address_line_2, city, region, postal_code, latitude, longitude, delivery_distance_miles, delivery_surcharge_cents), service_items(name), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number), payments(status, amount_cents, currency_code, card_on_file, is_test_mode, succeeded_at, stripe_payment_intent_id, metadata), dumpster_assignments(status, starts_at, ends_at, dumpsters(asset_number, dumpster_sizes(name))), files(id, bucket_id, object_path, original_filename, created_at, category, description)";
 
   const bookingResult = await supabase
     .from("bookings")
@@ -226,6 +236,11 @@ export default async function BookingDetailPage({
   if (bookingResult.error || !booking) {
     notFound();
   }
+
+  // One agreement per booking; PostgREST may return it as a one-item array.
+  const rentalAgreement = Array.isArray(booking.rental_agreements)
+    ? (booking.rental_agreements[0] ?? null)
+    : booking.rental_agreements;
 
   const currentAssignment =
     booking.dumpster_assignments?.find(
@@ -413,21 +428,60 @@ export default async function BookingDetailPage({
         </section>
 
         <section className={styles.card}>
-          <h2 className={styles.cardTitle}>Agreement acceptance</h2>
+          <h2 className={styles.cardTitle}>Rental agreement</h2>
           <dl className={styles.detailList}>
             <div className={styles.detailRow}>
-              <dt>Accepted</dt>
-              <dd>{booking.agreement_accepted_at ? "Yes" : "No"}</dd>
+              <dt>Signed</dt>
+              <dd>
+                {rentalAgreement?.status === "signed_online"
+                  ? `Online by ${rentalAgreement.signer_name ?? "customer"}`
+                  : rentalAgreement?.status === "signed_on_paper"
+                    ? "On paper"
+                    : "Not signed — get a paper signature at delivery"}
+              </dd>
             </div>
             <div className={styles.detailRow}>
-              <dt>Accepted at</dt>
-              <dd>{formatDateTime(booking.agreement_accepted_at)}</dd>
+              <dt>Signed at</dt>
+              <dd>
+                {formatDateTime(
+                  rentalAgreement?.signed_at ?? rentalAgreement?.paper_marked_at ?? null,
+                )}
+              </dd>
             </div>
+            {rentalAgreement?.status === "signed_online" && (
+              <div className={styles.detailRow}>
+                <dt>Signed from IP</dt>
+                <dd>{rentalAgreement.signer_ip ?? "—"}</dd>
+              </div>
+            )}
             <div className={styles.detailRow}>
-              <dt>Version</dt>
-              <dd>{booking.agreement_version ?? "—"}</dd>
+              <dt>Checkout terms accepted</dt>
+              <dd>
+                {booking.agreement_accepted_at
+                  ? formatDateTime(booking.agreement_accepted_at)
+                  : "No"}
+              </dd>
             </div>
           </dl>
+          {(!rentalAgreement || rentalAgreement.status === "pending") && (
+            <form action={markRentalAgreementSignedOnPaper}>
+              <input type="hidden" name="bookingId" value={booking.id} />
+              <button type="submit" className={styles.secondaryButton}>
+                Signed on paper
+              </button>
+            </form>
+          )}
+          {rentalAgreement?.status === "signed_online" && rentalAgreement.signed_content && (
+            <details>
+              <summary>View signed agreement</summary>
+              <pre className={styles.detailText} style={{ whiteSpace: "pre-wrap" }}>
+                {rentalAgreement.signed_content}
+              </pre>
+              <p className={styles.detailText}>
+                SHA-256: {rentalAgreement.signed_content_sha256}
+              </p>
+            </details>
+          )}
         </section>
       </div>
 

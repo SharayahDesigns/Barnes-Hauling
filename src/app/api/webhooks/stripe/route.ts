@@ -1,8 +1,10 @@
 import Stripe from "stripe";
 
+import { agreementPath, getOrCreateRentalAgreement } from "@/lib/agreements/records";
 import { autoAssignDumpster } from "@/lib/booking/auto-assign";
 import { denverDate } from "@/lib/booking/records";
 import { sendPaymentReceiptEmails } from "@/lib/resend/send";
+import { getSiteUrl } from "@/lib/site-url";
 import { getStripe } from "@/lib/stripe/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -223,6 +225,7 @@ async function handleCheckoutCompleted(
 
   try {
     await sendPaidBookingEmails(supabase, booking, {
+      bookingId: payment.data.booking_id,
       subtotalCents: session.amount_subtotal ?? payment.data.amount_cents,
       taxCents: totalTaxCents,
       totalCents: amountTotalCents,
@@ -449,6 +452,7 @@ async function sendPaidBookingEmails(
   supabase: ReturnType<typeof createAdminClient>,
   booking: PaidBooking,
   amounts: {
+    bookingId: string;
     subtotalCents: number;
     taxCents: number;
     totalCents: number;
@@ -457,6 +461,18 @@ async function sendPaidBookingEmails(
     confirmed: boolean;
   },
 ) {
+  // The receipt links to the rental agreement. If it can't be created, the
+  // receipt still goes out; the confirmation page creates it on the next visit.
+  let agreementUrl: string | null = null;
+  try {
+    const agreement = await getOrCreateRentalAgreement(supabase, amounts.bookingId);
+    if (agreement?.status === "pending") {
+      agreementUrl = new URL(agreementPath(agreement.access_token), getSiteUrl()).toString();
+    }
+  } catch (error) {
+    console.error("Rental agreement link not created", error);
+  }
+
   const [customer, address] = await Promise.all([
     supabase
       .from("customers")
@@ -495,6 +511,7 @@ async function sendPaidBookingEmails(
     totalCents: amounts.totalCents,
     isTestMode: amounts.isTestMode,
     confirmed: amounts.confirmed,
+    agreementUrl,
   });
 }
 

@@ -13,6 +13,15 @@ function paragraph(text: string): string {
   return `<p style="margin:0 0 16px;color:#191b18;font:16px/1.6 Arial,Helvetica,sans-serif;">${escapeHtml(text)}</p>`;
 }
 
+function actionButton(href: string, label: string): string {
+  return `
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:10px;background:#4e6a2a;">
+      <a href="${escapeHtml(href)}" style="display:inline-block;padding:14px 26px;color:#ffffff;font:700 16px/1 Arial,Helvetica,sans-serif;text-decoration:none;">${escapeHtml(label)}</a>
+    </td></tr></table>
+    <div style="height:20px"></div>
+  `;
+}
+
 function detailsTable(
   rows: ReadonlyArray<Readonly<{ label: string; value: string }>>,
 ): string {
@@ -288,6 +297,7 @@ export function renderPaymentReceiptEmail(input: {
   total: string;
   isTestMode: boolean;
   confirmed: boolean;
+  agreementUrl?: string | null;
 }): { html: string; text: string } {
   const rows = [
     { label: "Booking", value: `#${input.bookingNumber}` },
@@ -305,6 +315,8 @@ export function renderPaymentReceiptEmail(input: {
     : "Barnes will review the details and confirm your delivery date. Your date is not locked in until we send that confirmation.";
   const testNotice =
     "This was a Stripe sandbox payment for testing. No real card was charged.";
+  const agreementNote =
+    "One more step: please review and sign your rental agreement. It takes about two minutes and is already filled in from your booking.";
 
   return {
     html: shell({
@@ -315,6 +327,9 @@ export function renderPaymentReceiptEmail(input: {
         detailsTable(rows),
         `<div style="height:20px"></div>`,
         paragraph(nextStep),
+        input.agreementUrl
+          ? paragraph(agreementNote) + actionButton(input.agreementUrl, "Sign your rental agreement")
+          : "",
         input.isTestMode ? paragraph(testNotice) : "",
       ].join(""),
     }),
@@ -331,6 +346,7 @@ export function renderPaymentReceiptEmail(input: {
       `Total paid: ${input.total}`,
       "",
       nextStep,
+      input.agreementUrl ? `${agreementNote}\nSign here: ${input.agreementUrl}` : "",
       input.isTestMode ? testNotice : "",
     ]
       .filter(Boolean)
@@ -465,5 +481,58 @@ export function renderBookingInternalAlertEmail(input: {
     ]
       .filter(Boolean)
       .join("\n"),
+  };
+}
+
+/**
+ * Copy of a signed rental agreement. The same text goes to the customer and to
+ * Barnes; it is the exact text stored (and hashed) with the signature.
+ */
+export function renderRentalAgreementSignedEmail(input: {
+  audience: "customer" | "internal";
+  bookingNumber: number;
+  customerName: string;
+  signerName: string;
+  signedAtLabel: string;
+  agreementText: string;
+  agreementUrl: string;
+}): { html: string; text: string } {
+  const intro =
+    input.audience === "customer"
+      ? `Thanks, ${input.signerName}. Here is your signed rental agreement for booking #${input.bookingNumber}. Keep this email for your records.`
+      : `${input.customerName} signed the rental agreement for booking #${input.bookingNumber} online. No paper signature is needed at delivery.`;
+
+  const agreementBlock = `
+    <div style="border:1px solid #c9cdc5;border-radius:12px;padding:16px;background:#f7f7f4;color:#191b18;font:14px/1.55 Arial,Helvetica,sans-serif;white-space:pre-wrap;">${escapeHtml(input.agreementText)}</div>
+    <div style="height:20px"></div>
+  `;
+
+  return {
+    html: shell({
+      preheader: `Rental agreement signed for Barnes booking #${input.bookingNumber}`,
+      heading: "Rental agreement signed",
+      intro,
+      body: [
+        detailsTable([
+          { label: "Booking", value: `#${input.bookingNumber}` },
+          { label: "Signed by", value: input.signerName },
+          { label: "Signed", value: input.signedAtLabel },
+        ]),
+        `<div style="height:20px"></div>`,
+        agreementBlock,
+        actionButton(input.agreementUrl, "View signed agreement"),
+      ].join(""),
+    }),
+    text: [
+      intro,
+      "",
+      `Booking: #${input.bookingNumber}`,
+      `Signed by: ${input.signerName}`,
+      `Signed: ${input.signedAtLabel}`,
+      "",
+      input.agreementText,
+      "",
+      `View online: ${input.agreementUrl}`,
+    ].join("\n"),
   };
 }

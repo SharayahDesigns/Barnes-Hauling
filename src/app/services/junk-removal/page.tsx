@@ -8,8 +8,8 @@ import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = createPageMetadata(
-  "Junk removal and hauling",
-  "Plan a Barnes hauling estimate for item pickup, cleanouts, and projects where labor, access, volume, and materials affect pricing.",
+  "Junk Removal & Hauling in Herriman, UT",
+  "Junk removal, cleanouts, and item pickup in Herriman, Southwest Salt Lake County, and Northern Utah County. Request an estimate from Barnes Hauling and Disposal.",
   siteRoutes.junkRemoval,
 );
 

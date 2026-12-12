@@ -11,8 +11,8 @@ import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = createPageMetadata(
-  "Services",
-  "Compare Barnes hauling and junk removal with dumpster rental service paths before booking your container.",
+  "Hauling & Dumpster Services in Herriman, UT",
+  "Junk removal and roll-off dumpster rentals in Herriman, Southwest Salt Lake County, and Northern Utah County. Compare which service fits your project.",
   siteRoutes.services,
 );
 

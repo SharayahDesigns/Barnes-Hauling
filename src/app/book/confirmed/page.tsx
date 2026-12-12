@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { siteRoutes } from "@/config/site";
+import { agreementPath, getOrCreateRentalAgreement } from "@/lib/agreements/records";
 import { createPageMetadata } from "@/lib/page-metadata";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -20,6 +21,7 @@ type PaymentRecord = {
   amount_cents: number;
   is_test_mode: boolean;
   metadata: Record<string, unknown> | null;
+  booking_id: string;
   bookings: { booking_number: number; status: string } | null;
 };
 
@@ -49,7 +51,7 @@ export default async function BookingConfirmedPage({
     const { data } = await supabase
       .from("payments")
       .select(
-        "status, amount_cents, is_test_mode, metadata, bookings(booking_number, status)",
+        "status, amount_cents, is_test_mode, metadata, booking_id, bookings(booking_number, status)",
       )
       .eq("stripe_checkout_session_id", sessionId)
       .maybeSingle();
@@ -59,6 +61,18 @@ export default async function BookingConfirmedPage({
   const bookingNumber = payment?.bookings?.booking_number ?? null;
   const settled = payment?.status === "succeeded";
   const confirmed = payment?.bookings?.status === "confirmed";
+
+  // Once paid, offer the rental agreement right away. Created here too in case
+  // the customer arrives before the webhook has finished.
+  let agreementHref: string | null = null;
+  let agreementSigned = false;
+  if (payment && settled) {
+    const agreement = await getOrCreateRentalAgreement(createAdminClient(), payment.booking_id);
+    if (agreement) {
+      agreementHref = agreementPath(agreement.access_token);
+      agreementSigned = agreement.status !== "pending";
+    }
+  }
 
   // Stripe's settled breakdown, captured by the webhook.
   const taxCents = Number(payment?.metadata?.checkout_total_tax_cents ?? 0);
@@ -99,8 +113,25 @@ export default async function BookingConfirmedPage({
               {taxCents > 0
                 ? `Subtotal ${formatExactCents(subtotalCents)} + tax ${formatExactCents(taxCents)} = `
                 : "Payment total: "}
-              {formatExactCents(payment.amount_cents)}. A copy of your rental
-              agreement will be emailed to you.
+              {formatExactCents(payment.amount_cents)}.
+            </p>
+          )}
+          {agreementHref && !agreementSigned && (
+            <>
+              <p className={styles.helpText}>
+                <strong>One more step:</strong> review and sign your rental
+                agreement. It&apos;s already filled in from your booking and takes
+                about two minutes. We also emailed you the link.
+              </p>
+              <Link className={styles.primaryButton} href={agreementHref}>
+                Sign your rental agreement
+              </Link>
+            </>
+          )}
+          {agreementHref && agreementSigned && (
+            <p className={styles.helpText}>
+              Your rental agreement is signed.{" "}
+              <Link href={agreementHref}>View it here.</Link>
             </p>
           )}
           <p className={styles.helpText}>

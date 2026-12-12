@@ -6,8 +6,8 @@ import { createPageMetadata } from "@/lib/page-metadata";
 export const revalidate = 60;
 
 export const metadata = createPageMetadata(
-  "15-yard dumpster",
-  "Barnes 15-yard dumpster rental options: current prices, rental lengths, included weight, and what can go in each.",
+  "15-Yard Dumpster Rental in Herriman, UT",
+  "Rent a 15-yard roll-off dumpster in Herriman and the southwest Salt Lake valley. Current prices, included weight, rental lengths, and what can go in it, including dirt, sod, and concrete.",
   siteRoutes.dumpster15,
 );
 

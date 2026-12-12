@@ -13,6 +13,7 @@ import {
   renderPaymentInternalAlertEmail,
   renderPaymentLinkEmail,
   renderPaymentReceiptEmail,
+  renderRentalAgreementSignedEmail,
 } from "./templates";
 
 function fallbackBusinessEmail(): string | undefined {
@@ -114,6 +115,7 @@ export async function sendPaymentReceiptEmails(input: {
   totalCents: number;
   isTestMode: boolean;
   confirmed: boolean;
+  agreementUrl?: string | null;
 }): Promise<void> {
   if (!hasResendConfig()) {
     return;
@@ -195,6 +197,7 @@ export async function sendPaymentReceiptEmails(input: {
     total,
     isTestMode: input.isTestMode,
     confirmed: input.confirmed,
+    agreementUrl: input.agreementUrl ?? null,
   });
 
   const customerResponse = await resend.emails.send({
@@ -380,4 +383,70 @@ export async function sendBookingDraftEmails(input: {
   if (customerResponse.error) {
     throw new Error(customerResponse.error.message);
   }
+}
+
+/**
+ * Emails the signed rental agreement to Barnes and to the customer. Throws on
+ * failure; the caller has already saved the signature and only logs the error.
+ */
+export async function sendRentalAgreementSignedEmails(input: {
+  bookingNumber: number;
+  customerName: string;
+  email: string | null;
+  signerName: string;
+  signedAtLabel: string;
+  agreementText: string;
+  agreementUrl: string;
+}): Promise<void> {
+  if (!hasResendConfig()) {
+    return;
+  }
+
+  const config = getResendConfig();
+  const resend = getResendClient();
+  const internalTo =
+    config.bookingToEmail || config.contactToEmail || fallbackBusinessEmail();
+
+  const common = {
+    bookingNumber: input.bookingNumber,
+    customerName: input.customerName,
+    signerName: input.signerName,
+    signedAtLabel: input.signedAtLabel,
+    agreementText: input.agreementText,
+    agreementUrl: input.agreementUrl,
+  };
+
+  if (internalTo) {
+    const internal = renderRentalAgreementSignedEmail({ ...common, audience: "internal" });
+    const response = await resend.emails.send({
+      from: config.fromEmail,
+      to: internalTo,
+      replyTo: input.email ?? undefined,
+      subject: `Agreement signed — booking #${input.bookingNumber}`,
+      html: internal.html,
+      text: internal.text,
+      tags: [
+        { name: "workflow", value: "rental_agreement" },
+        { name: "audience", value: "internal" },
+      ],
+    });
+    if (response.error) throw new Error(response.error.message);
+  }
+
+  if (!input.email) return;
+
+  const customer = renderRentalAgreementSignedEmail({ ...common, audience: "customer" });
+  const response = await resend.emails.send({
+    from: config.fromEmail,
+    to: input.email,
+    replyTo: config.replyToEmail || internalTo,
+    subject: `Your signed rental agreement — Barnes booking #${input.bookingNumber}`,
+    html: customer.html,
+    text: customer.text,
+    tags: [
+      { name: "workflow", value: "rental_agreement" },
+      { name: "audience", value: "customer" },
+    ],
+  });
+  if (response.error) throw new Error(response.error.message);
 }

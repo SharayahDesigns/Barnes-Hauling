@@ -11,10 +11,10 @@ type Params = Promise<{ size: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { size } = await params;
-  const label = size.replace(/-/g, " ");
+  const label = size; // "20-yard"
   return createPageMetadata(
-    `${label} dumpster`,
-    `Barnes ${label} dumpster rental options: current prices, rental lengths, included weight, and what can go in each.`,
+    `${label} dumpster rental in Herriman, UT`,
+    `Rent a ${label} roll-off dumpster in Herriman and the southwest Salt Lake valley. Current prices, included weight, rental lengths, and what can go in it.`,
     `/dumpsters/${size}`,
   );
 }

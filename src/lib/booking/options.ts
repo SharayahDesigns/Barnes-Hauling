@@ -101,13 +101,13 @@ export function resolveBookingPrice(
  * it is captured before payment (not emailed afterward). Requires legal review
  * before production use.
  */
-export const PREPAYMENT_AGREEMENT_VERSION = "load-and-weight-terms-2026-07-draft";
+export const PREPAYMENT_AGREEMENT_VERSION = "load-and-weight-terms-2026-12-12";
 
 export const PREPAYMENT_AGREEMENT_TERMS = [
   "I will only load materials allowed for the container I selected, and no hazardous or prohibited materials.",
   "Residential 15-yard rentals include 2 tons, and 20-yard and 15-yard heavy-material rentals include 3 tons. Weight above the included limit is billed at $50 per ton based on the disposal facility's weight ticket.",
-  "Heavy-material rentals are staff-approved only. Included weight and any overage rate depend on the approved material before payment.",
-  "Additional documented charges such as extra days, blocked pickup, failed delivery, prohibited materials, or damage may apply and will be itemized before they are charged.",
+  "Dirt, sod, and concrete are only allowed in the 15-yard heavy-material rental.",
+  "Rentals longer than 5 days are billed at the rental price for each additional 5 days. Late cancellation is $35, and a failed delivery or blocked dumpster is $100. Other documented charges, such as damage, are itemized before they are charged.",
 ] as const;
 
 /**

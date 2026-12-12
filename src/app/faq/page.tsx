@@ -10,8 +10,8 @@ import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 export const metadata = createPageMetadata(
-  "Frequently asked questions",
-  "Find quick answers about Barnes dumpster rentals, pricing, accepted items, and policies. Confirmed details only — unverified items stay clearly pending.",
+  "Dumpster Rental FAQ",
+  "Answers about renting a dumpster in Herriman and the Salt Lake valley: pricing, included weight, accepted items, delivery, and policies.",
   siteRoutes.faq,
 );
 

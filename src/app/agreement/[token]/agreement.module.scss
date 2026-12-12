@@ -1,0 +1,94 @@
+.document {
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid #c9cdc5;
+  border-radius: 16px;
+  background: #fff;
+  color: #191b18;
+  line-height: 1.55;
+
+  p {
+    margin: 0 0 10px;
+  }
+}
+
+.docHeader {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ecede9;
+  text-align: center;
+}
+
+.docTitle {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.docSubtitle {
+  color: #62675f;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+}
+
+.docSection {
+  margin-bottom: 18px;
+}
+
+.docHeading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.docRows {
+  margin: 8px 0 12px;
+  border: 1px solid #ecede9;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.docRow {
+  display: grid;
+  grid-template-columns: minmax(140px, 38%) 1fr;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #ecede9;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  dt {
+    color: #62675f;
+    font-size: 0.85rem;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.docList {
+  margin: 6px 0 10px;
+  padding-left: 20px;
+
+  li {
+    margin-bottom: 4px;
+  }
+}
+
+.signedText {
+  margin: 20px 0 0;
+  padding: 20px;
+  border: 1px solid #c9cdc5;
+  border-radius: 12px;
+  background: #f7f7f4;
+  color: #191b18;
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

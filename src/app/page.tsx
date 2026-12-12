@@ -37,11 +37,17 @@ import { dumpsterFees, formatCents, homepageFaqs } from "@/config/public-content
 import { siteRoutes } from "@/config/site";
 import { createPageMetadata } from "@/lib/page-metadata";
 
-export const metadata = createPageMetadata(
-  "Hauling, junk removal, and dumpster rentals",
-  "Choose a Barnes hauling or dumpster rental path and review confirmed container rates, included weight, rental terms, and restrictions.",
+const homeMetadata = createPageMetadata(
+  "Dumpster Rental & Junk Removal in Herriman, UT",
+  "Local roll-off dumpster rentals and junk removal in Herriman, Southwest Salt Lake County, and Northern Utah County. 15- and 20-yard dumpsters with upfront pricing and free delivery within 30 miles.",
   siteRoutes.home,
 );
+
+export const metadata = {
+  ...homeMetadata,
+  // The root page sits beside the layout, so the title template doesn't apply; set the full title here.
+  title: { absolute: "Dumpster Rental & Junk Removal in Herriman, UT | Barnes Hauling" },
+};
 
 // Re-render periodically so newly added/priced dumpsters appear automatically.
 export const revalidate = 60;
@@ -56,7 +62,7 @@ export default async function Home() {
         showBrandLogo
         titleBars
         title="Dumpster Rentals"
-        summary="Compare sizes, review confirmed pricing, and choose the container that fits your cleanup, remodel, or jobsite."
+        summary="Dumpster rentals in Herriman and the southwest Salt Lake valley. Compare sizes, review confirmed pricing, and choose the container that fits your cleanup, remodel, or jobsite."
         slideInImage={{
           src: "/images/greenDeerDump.webp",
           width: 785,
