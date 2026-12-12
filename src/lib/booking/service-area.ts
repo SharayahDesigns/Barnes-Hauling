@@ -14,7 +14,7 @@ import {
  *
  * Preferred path: use geocoded destination coordinates and compute distance
  * from the configured dumpster-yard point, including the extended-distance
- * surcharge beyond 20 miles.
+ * surcharge beyond 30 miles.
  *
  * Fallback path: if coordinates are unavailable, use the legacy ZIP coverage
  * table so staff can still mark known areas as covered manually.

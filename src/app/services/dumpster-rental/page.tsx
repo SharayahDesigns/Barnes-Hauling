@@ -76,7 +76,7 @@ export default async function DumpsterRentalPage() {
             <article className={styles.feeCard}>
               <h3>Delivery distance</h3>
               <p>
-                Delivery includes the first 20 driving miles, then adds
+                Delivery includes the first 30 driving miles, then adds
                 {" "}{formatCents(dumpsterFees.excessMileage.amountCents)} per
                 excess mile. Rental lengths and prices are shown on each option
                 above.

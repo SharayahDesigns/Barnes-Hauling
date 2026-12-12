@@ -10,7 +10,7 @@ export const siteRoutes = {
   junkRemoval: "/services/junk-removal",
   dumpsterRental: "/services/dumpster-rental",
   dumpster15: "/dumpsters/15-yard",
-  dumpster22: "/dumpsters/22-yard",
+  dumpster20: "/dumpsters/20-yard",
   about: "/about",
   faq: "/faq",
   contact: "/contact",

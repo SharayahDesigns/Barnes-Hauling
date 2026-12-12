@@ -347,8 +347,8 @@ export default async function Home() {
             </h2>
             <span className={styles.svcRule} aria-hidden="true" />
             <p className={styles.svcLede}>
-              We deliver dumpsters within a 20-mile radius of Herriman, Utah —
-              covering most of Salt Lake County. Need a delivery beyond 20 miles?
+              We deliver dumpsters within a 30-mile radius of Herriman, Utah —
+              covering most of Salt Lake County. Need a delivery beyond 30 miles?
               No problem. We go up to 60 miles for an additional{" "}
               {formatCents(dumpsterFees.excessMileage.amountCents)}/mile.
             </p>

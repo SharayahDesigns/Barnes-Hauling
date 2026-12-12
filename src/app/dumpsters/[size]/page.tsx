@@ -4,7 +4,7 @@ import { DumpsterSizePage } from "@/components/marketing/dumpster-size-page";
 import { createPageMetadata } from "@/lib/page-metadata";
 
 // Any size added in the admin (e.g. /dumpsters/30-yard) gets a page here.
-// 15-yard and 22-yard keep their own route files, which take precedence.
+// 15-yard keeps its own route file, which takes precedence. /dumpsters/22-yard redirects to 20-yard.
 export const revalidate = 60;
 
 type Params = Promise<{ size: string }>;

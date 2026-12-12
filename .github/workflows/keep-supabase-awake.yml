@@ -1,0 +1,35 @@
+name: Keep Supabase awake
+
+# Supabase pauses Free-plan projects after about a week without database
+# activity. This reads one public row twice a day so the project stays up.
+on:
+  schedule:
+    - cron: "17 3,15 * * *" # 03:17 and 15:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping database
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: Production
+
+    steps:
+      - name: Read one row from dumpster_sizes
+        env:
+          SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          status=$(curl -sS -o response.json -w "%{http_code}" \
+            --retry 3 --retry-delay 20 --retry-all-errors \
+            "$SUPABASE_URL/rest/v1/dumpster_sizes?select=code&limit=1" \
+            -H "apikey: $SUPABASE_KEY")
+          echo "HTTP $status"
+          cat response.json; echo
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase did not answer normally (HTTP $status). The project may be paused: resume it in the Supabase dashboard."
+            exit 1
+          fi

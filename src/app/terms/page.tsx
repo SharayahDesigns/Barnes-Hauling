@@ -88,10 +88,10 @@ export default function TermsPage() {
               </p>
             </article>
             <article className={styles.feeCard}>
-              <h3>Extra rental day</h3>
+              <h3>Longer rentals</h3>
               <p>
-                {formatCents(dumpsterFees.extraDay.amountCents)} per
-                additional day beyond your rental term.
+                Each additional {dumpsterFees.rentalBillingPeriodDays} days is
+                billed at your rental price.
               </p>
             </article>
             <article className={styles.feeCard}>

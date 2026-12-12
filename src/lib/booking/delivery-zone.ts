@@ -14,7 +14,7 @@ export const DUMPSTER_YARD_POINT = {
   lng: Number(process.env.DUMPSTER_YARD_LNG ?? "-111.9391"),
 } as const;
 
-export const INCLUDED_DELIVERY_RADIUS_MILES = 20;
+export const INCLUDED_DELIVERY_RADIUS_MILES = 30;
 export const MAX_DELIVERY_RADIUS_MILES = 60;
 export const EXTRA_DELIVERY_RATE_CENTS_PER_MILE = 200;
 

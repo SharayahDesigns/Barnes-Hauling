@@ -6,8 +6,8 @@ export type PublicAction = Readonly<{
 }>;
 
 export type DumpsterRate = Readonly<{
-  key: "15-residential" | "15-heavy" | "22-residential";
-  size: "15-yard" | "22-yard";
+  key: "15-residential" | "15-heavy" | "20-residential";
+  size: "15-yard" | "20-yard";
   use: string;
   dimensions: string;
   price: Readonly<
@@ -30,7 +30,7 @@ export const dumpsterRates = [
     size: "15-yard",
     use: "Residential waste",
     dimensions: "7 ft × 14 ft × 4 ft walls",
-    price: { type: "fixed", amountCents: 27500 },
+    price: { type: "fixed", amountCents: 29500 },
     rentalDayOptions: [2, 5],
     rentalDays: 5,
     includedTons: 2,
@@ -48,26 +48,26 @@ export const dumpsterRates = [
     size: "15-yard",
     use: "Heavy materials",
     dimensions: "7 ft × 14 ft × 4 ft walls",
-    price: { type: "quote_required", label: "Starting at $395" },
+    price: { type: "fixed", amountCents: 35000 },
     rentalDayOptions: [5],
     rentalDays: 5,
-    includedTons: null,
-    includedWeightLabel: "Weight set by approved material",
+    includedTons: 3,
+    includedWeightLabel: "3 tons included",
     materialRules: [
-      "Staff approval required before booking",
-      "One clean material type only",
-      "Included weight and overage rate depend on the approved material",
+      "Dirt, sod, and concrete only",
+      "Heavy materials go in 15-yard bins only",
+      "No hazardous materials",
     ],
     href: siteRoutes.dumpster15,
   },
   {
-    key: "22-residential",
+    key: "20-residential",
     image: "/images/BigDumpster.webp",
-    size: "22-yard",
+    size: "20-yard",
     use: "Residential waste",
     dimensions: "7 ft × 14 ft × 6 ft walls",
-    price: { type: "fixed", amountCents: 32500 },
-    rentalDayOptions: [5],
+    price: { type: "fixed", amountCents: 35000 },
+    rentalDayOptions: [2, 5],
     rentalDays: 5,
     includedTons: 3,
     includedWeightLabel: "3 tons included",
@@ -76,7 +76,7 @@ export const dumpsterRates = [
       "No dirt, sod, concrete, or gravel",
       "No hazardous materials",
     ],
-    href: siteRoutes.dumpster22,
+    href: siteRoutes.dumpster20,
   },
 ] as const satisfies readonly DumpsterRate[];
 
@@ -87,12 +87,11 @@ export const dumpsterFees = {
     maxAmountCents: 6500,
     unit: "ton",
   },
-  extraDay: { amountCents: 1000, unit: "day" },
-  sevenDayUpgrade: { amountCents: 2000, unit: "rental" },
-  shortTermToStandardUpgrade: { amountCents: 2500, unit: "rental" },
-  lateCancellation: { amountCents: 5000, unit: "rental" },
-  failedDelivery: { amountCents: 5000, unit: "rental" },
-  blockedPickup: { amountCents: 5000, unit: "rental" },
+  /** Rentals longer than 5 days are billed once per additional 5-day period at the option's rental price. */
+  rentalBillingPeriodDays: 5,
+  lateCancellation: { amountCents: 3500, unit: "rental" },
+  failedDelivery: { amountCents: 10000, unit: "rental" },
+  blockedPickup: { amountCents: 10000, unit: "rental" },
   excessMileage: { amountCents: 200, unit: "mile" },
   specialtyItems: ["Mattresses", "Box springs", "Refrigerators"],
   specialtyItemAmountCents: 3000,
@@ -159,13 +158,13 @@ export const publicFaqs = [
   {
     question: "What dumpster sizes do you offer?",
     answer:
-      "Barnes offers two roll-off sizes: a 15-yard container (about 7 ft by 14 ft with 4-ft walls) and a 22-yard container (about 7 ft by 14 ft with 6-ft walls). Each size lists its estimated capacity and examples of what fits so you can compare before booking.",
+      "Barnes offers two roll-off sizes: a 15-yard container (about 7 ft by 14 ft with 4-ft walls) and a 20-yard container (about 7 ft by 14 ft with 6-ft walls). Each size lists its estimated capacity and examples of what fits so you can compare before booking.",
     category: "Dumpster Rentals",
   },
   {
     question: "Which dumpster size should I choose?",
     answer:
-      "The 15-yard container is usually right for moderate cleanouts, landscaping, roofing debris, and smaller remodels. The 22-yard is better for whole-home cleanouts, larger renovations, bulky furniture, and higher-volume projects. For heavy materials such as concrete, dirt, roofing shingles, brick, and tile, weight matters more than volume, so contact us before booking.",
+      "The 15-yard container is usually right for moderate cleanouts, landscaping, roofing debris, and smaller remodels. The 20-yard is better for whole-home cleanouts, larger renovations, bulky furniture, and higher-volume projects. For heavy materials such as concrete, dirt, roofing shingles, brick, and tile, weight matters more than volume, so contact us before booking.",
     category: "Dumpster Rentals",
   },
   {
@@ -177,13 +176,13 @@ export const publicFaqs = [
   {
     question: "How long is the rental period?",
     answer:
-      "The 15-yard residential dumpster is available as a 48-hour rental or a standard 5-day rental. The 22-yard residential dumpster includes 5 days. Additional approved time is $10 per day, subject to availability.",
+      "Each rental includes 5 calendar days. A 1–2 day rental is the same price as the full 5 days, since the trip and disposal cost the same. There's no maximum: longer rentals are billed once for every additional 5 days.",
     category: "Dumpster Rentals",
   },
   {
     question: "Can I extend my rental?",
     answer:
-      "Yes. Request an extension before your scheduled pickup date. Extensions are subject to availability and the additional-day rate shown in your rental agreement.",
+      "Yes. Request an extension before your scheduled pickup date. Extensions are subject to availability, and each additional 5 days is billed at your rental price.",
     category: "Dumpster Rentals",
   },
   {
@@ -201,7 +200,7 @@ export const publicFaqs = [
   {
     question: "Are prices different based on location?",
     answer:
-      "Yes. Barnes includes the first 20 driving miles in the base rental price. Routes beyond 20 miles add $2 per excess mile, rounded on the excess portion before payment.",
+      "Delivery is included anywhere within 30 driving miles of our Herriman shop. Routes beyond 30 miles add $2 per excess mile, shown before payment.",
     category: "Dumpster Rentals",
   },
   {
@@ -231,13 +230,13 @@ export const publicFaqs = [
   {
     question: "Do you charge for extra days?",
     answer:
-      "Yes. Approved additional rental time is $10 per calendar day. A 15-yard 48-hour rental can be upgraded to the 5-day rental for $25, and the 5-day rental can be upgraded to 7 days for $20 total.",
+      "Rentals are billed in 5-day periods. If you keep the dumpster longer, each additional 5 days is billed at your rental price. There's no maximum rental length.",
     category: "Dumpster Rentals",
   },
   {
     question: "Can I rent a dumpster for one day?",
     answer:
-      "Yes, depending on availability. A minimum rental price may still apply because delivery, pickup, labor, transportation, and disposal costs remain the same.",
+      "Yes, depending on availability. A 1–2 day rental is the same price as a full 5-day rental, because delivery, pickup, and disposal cost the same.",
     category: "Dumpster Rentals",
   },
   {
@@ -673,7 +672,7 @@ export const homepageFaqs = [
   {
     question: "What dumpster sizes do you offer?",
     answer:
-      "Two roll-off sizes: a 15-yard container (about 7 ft by 14 ft with 4-ft walls) and a 22-yard container (about 7 ft by 14 ft with 6-ft walls).",
+      "Two roll-off sizes: a 15-yard container (about 7 ft by 14 ft with 4-ft walls) and a 20-yard container (about 7 ft by 14 ft with 6-ft walls).",
   },
   {
     question: "How much does a dumpster rental cost?",
@@ -683,7 +682,7 @@ export const homepageFaqs = [
   {
     question: "How long can I keep the dumpster?",
     answer:
-      "Each rental includes a standard rental period, with additional days available at a set daily rate. Your included days are shown at checkout and in your rental agreement.",
+      "Each rental includes 5 calendar days. Keep it as long as you need: each additional 5 days is billed at your rental price.",
   },
   {
     question: "What materials are prohibited?",
