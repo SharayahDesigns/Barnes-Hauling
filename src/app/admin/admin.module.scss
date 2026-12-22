@@ -1757,6 +1757,13 @@
   background: var(--color-surface-muted);
 }
 
+.agreementLink {
+  composes: secondaryButton;
+  display: inline-block;
+  margin-top: var(--space-4);
+  text-decoration: none;
+}
+
 .secondaryButton:disabled {
   opacity: 0.6;
   cursor: not-allowed;
