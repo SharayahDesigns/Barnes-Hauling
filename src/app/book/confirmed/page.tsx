@@ -76,6 +76,7 @@ export default async function BookingConfirmedPage({
 
   // Stripe's settled breakdown, captured by the webhook.
   const taxCents = Number(payment?.metadata?.checkout_total_tax_cents ?? 0);
+  const discountCents = Number(payment?.metadata?.checkout_discount_cents ?? 0);
   const subtotalCents = Number(
     payment?.metadata?.checkout_subtotal_cents ?? payment?.amount_cents ?? 0,
   );
@@ -110,8 +111,10 @@ export default async function BookingConfirmedPage({
           {sessionId && !settled ? <SettlingRefresh /> : null}
           {payment && (
             <p className={styles.helpText}>
-              {taxCents > 0
-                ? `Subtotal ${formatExactCents(subtotalCents)} + tax ${formatExactCents(taxCents)} = `
+              {taxCents > 0 || discountCents > 0
+                ? `Subtotal ${formatExactCents(subtotalCents)}${
+                    discountCents > 0 ? ` - discount ${formatExactCents(discountCents)}` : ""
+                  }${taxCents > 0 ? ` + tax ${formatExactCents(taxCents)}` : ""} = `
                 : "Payment total: "}
               {formatExactCents(payment.amount_cents)}.
             </p>

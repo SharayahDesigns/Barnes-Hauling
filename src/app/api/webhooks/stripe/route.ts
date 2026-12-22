@@ -145,6 +145,7 @@ async function handleCheckoutCompleted(
   const stripeCustomerId =
     typeof session.customer === "string" ? session.customer : null;
   const totalTaxCents = session.total_details?.amount_tax ?? 0;
+  const discountCents = session.total_details?.amount_discount ?? 0;
   const amountTotalCents = session.amount_total ?? payment.data.amount_cents;
 
   await supabase
@@ -164,6 +165,7 @@ async function handleCheckoutCompleted(
         ...((payment.data.metadata as Record<string, unknown> | null) ?? {}),
         stripe_customer_id: stripeCustomerId,
         checkout_subtotal_cents: session.amount_subtotal ?? null,
+        checkout_discount_cents: discountCents,
         checkout_total_tax_cents: totalTaxCents,
         checkout_total_cents: session.amount_total ?? null,
         card_brand: cardBrand,
@@ -180,6 +182,7 @@ async function handleCheckoutCompleted(
   // charged, including tax.
   const snapshot = await recordPriceSnapshot(supabase, payment.data.booking_id, {
     subtotalCents: session.amount_subtotal ?? payment.data.amount_cents,
+    discountCents,
     taxCents: totalTaxCents,
     totalCents: amountTotalCents,
     sessionId: session.id,
@@ -227,6 +230,7 @@ async function handleCheckoutCompleted(
     await sendPaidBookingEmails(supabase, booking, {
       bookingId: payment.data.booking_id,
       subtotalCents: session.amount_subtotal ?? payment.data.amount_cents,
+      discountCents,
       taxCents: totalTaxCents,
       totalCents: amountTotalCents,
       sizeKey:
@@ -373,6 +377,7 @@ async function recordPriceSnapshot(
   bookingId: string,
   amounts: {
     subtotalCents: number;
+    discountCents: number;
     taxCents: number;
     totalCents: number;
     sessionId: string;
@@ -421,6 +426,7 @@ async function recordPriceSnapshot(
     snapshot_type: "fixed_amount",
     currency_code: "USD",
     subtotal_cents: amounts.subtotalCents,
+    discount_cents: amounts.discountCents,
     tax_cents: amounts.taxCents,
     total_cents: amounts.totalCents,
     snapshot_payload: {
@@ -428,6 +434,7 @@ async function recordPriceSnapshot(
       stripe_checkout_session_id: amounts.sessionId,
       stripe_payment_intent_id: amounts.paymentIntentId,
       subtotal_cents: amounts.subtotalCents,
+      discount_cents: amounts.discountCents,
       tax_cents: amounts.taxCents,
       total_cents: amounts.totalCents,
       captured_at: nowIso,
@@ -454,6 +461,7 @@ async function sendPaidBookingEmails(
   amounts: {
     bookingId: string;
     subtotalCents: number;
+    discountCents: number;
     taxCents: number;
     totalCents: number;
     sizeKey: string | null;
@@ -507,6 +515,7 @@ async function sendPaidBookingEmails(
     region: address.data.region,
     postalCode: address.data.postal_code,
     subtotalCents: amounts.subtotalCents,
+    discountCents: amounts.discountCents,
     taxCents: amounts.taxCents,
     totalCents: amounts.totalCents,
     isTestMode: amounts.isTestMode,

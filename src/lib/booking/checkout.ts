@@ -179,6 +179,8 @@ export async function createBookingCheckout(
   try {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      // Codes are created and managed in the Stripe dashboard.
+      allow_promotion_codes: true,
       success_url: new URL(
         `/book/confirmed?session_id={CHECKOUT_SESSION_ID}`,
         siteUrl,
@@ -196,7 +198,7 @@ export async function createBookingCheckout(
             currency: "usd",
             product_data: {
               name: `${rate.size} dumpster rental`,
-              description: `${input.rentalDays}-day rental for ${rate.use.toLowerCase()}. Booking #${bookingNumber}.`,
+              description: `${input.rentalDays}-day rental for ${rate.use.toLowerCase().replace(/\.+$/, "")}. Booking #${bookingNumber}.`,
             },
             unit_amount: rate.price.amountCents,
           },
