@@ -35,8 +35,6 @@ type BookingDetailRow = {
     signer_name: string | null;
     signed_at: string | null;
     paper_marked_at: string | null;
-    signed_content: string | null;
-    signed_content_sha256: string | null;
     signer_ip: string | null;
   } | null;
   customers: {
@@ -107,6 +105,7 @@ type BookingDetailRow = {
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -116,6 +115,7 @@ function formatDate(iso: string | null): string {
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -223,7 +223,7 @@ export default async function BookingDetailPage({
   const { bookingId } = await params;
   const supabase = createAdminClient();
   const bookingSelect =
-    "id, booking_number, status, created_at, scheduled_start_at, scheduled_end_at, customer_instructions, agreement_version, agreement_accepted_at, rental_agreements(status, signer_name, signed_at, paper_marked_at, signed_content, signed_content_sha256, signer_ip), customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(address_line_1, address_line_2, city, region, postal_code, latitude, longitude, delivery_distance_miles, delivery_surcharge_cents), service_items(name), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number), payments(status, amount_cents, currency_code, card_on_file, is_test_mode, succeeded_at, stripe_payment_intent_id, metadata), dumpster_assignments(status, starts_at, ends_at, dumpsters(asset_number, dumpster_sizes(name))), files(id, bucket_id, object_path, original_filename, created_at, category, description)";
+    "id, booking_number, status, created_at, scheduled_start_at, scheduled_end_at, customer_instructions, agreement_version, agreement_accepted_at, rental_agreements(status, signer_name, signed_at, paper_marked_at, signer_ip), customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(address_line_1, address_line_2, city, region, postal_code, latitude, longitude, delivery_distance_miles, delivery_surcharge_cents), service_items(name), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number), payments(status, amount_cents, currency_code, card_on_file, is_test_mode, succeeded_at, stripe_payment_intent_id, metadata), dumpster_assignments(status, starts_at, ends_at, dumpsters(asset_number, dumpster_sizes(name))), files(id, bucket_id, object_path, original_filename, created_at, category, description)";
 
   const bookingResult = await supabase
     .from("bookings")
@@ -480,16 +480,16 @@ export default async function BookingDetailPage({
               </button>
             </form>
           )}
-          {rentalAgreement?.status === "signed_online" && rentalAgreement.signed_content && (
-            <details>
-              <summary>View signed agreement</summary>
-              <pre className={styles.detailText} style={{ whiteSpace: "pre-wrap" }}>
-                {rentalAgreement.signed_content}
-              </pre>
-              <p className={styles.detailText}>
-                SHA-256: {rentalAgreement.signed_content_sha256}
-              </p>
-            </details>
+          {rentalAgreement?.status === "signed_online" && (
+            <a
+              href={`/admin/agreement/${booking.id}`}
+              target="_blank"
+              rel="noopener"
+              className={styles.agreementLink}
+              aria-label="View or download agreement (opens in a new tab)"
+            >
+              View or download agreement
+            </a>
           )}
         </section>
       </div>

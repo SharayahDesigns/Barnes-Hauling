@@ -117,6 +117,15 @@ export async function sendPaymentReceiptEmails(input: {
   isTestMode: boolean;
   confirmed: boolean;
   agreementUrl?: string | null;
+  /** Extra detail for the staff alert only. */
+  staff: {
+    deliveryDate: string;
+    pickupDate: string;
+    placementNotes: string | null;
+    dumpster: string | null;
+    bookingUrl: string;
+    mapsUrl: string | null;
+  };
 }): Promise<void> {
   if (!hasResendConfig()) {
     return;
@@ -149,6 +158,8 @@ export async function sendPaymentReceiptEmails(input: {
     `${input.city}, ${input.region} ${input.postalCode}`,
   ]);
   const total = formatExactCents(input.totalCents);
+  const discount =
+    input.discountCents > 0 ? `-${formatExactCents(input.discountCents)}` : null;
 
   const internal = renderPaymentInternalAlertEmail({
     bookingNumber: input.bookingNumber,
@@ -156,11 +167,12 @@ export async function sendPaymentReceiptEmails(input: {
     email: input.email ?? "—",
     phone: input.phone ?? "—",
     sizeLabel,
-    deliveryDate: input.deliveryDate,
     address,
+    discount,
     total,
     isTestMode: input.isTestMode,
     confirmed: input.confirmed,
+    ...input.staff,
   });
 
   const internalResponse = await resend.emails.send({
@@ -168,8 +180,8 @@ export async function sendPaymentReceiptEmails(input: {
     to: internalTo,
     replyTo: input.email ?? undefined,
     subject: input.confirmed
-      ? `Paid booking #${input.bookingNumber} confirmed`
-      : `Paid booking #${input.bookingNumber} needs review`,
+      ? `New paid booking #${input.bookingNumber}: ${input.staff.deliveryDate}, ${input.city}`
+      : `Paid booking #${input.bookingNumber} needs review: ${input.staff.deliveryDate}, ${input.city}`,
     html: internal.html,
     text: internal.text,
     tags: [
@@ -194,8 +206,7 @@ export async function sendPaymentReceiptEmails(input: {
     deliveryDate: input.deliveryDate,
     address,
     subtotal: formatExactCents(input.subtotalCents),
-    discount:
-      input.discountCents > 0 ? `-${formatExactCents(input.discountCents)}` : null,
+    discount,
     tax: formatExactCents(input.taxCents),
     total,
     isTestMode: input.isTestMode,
