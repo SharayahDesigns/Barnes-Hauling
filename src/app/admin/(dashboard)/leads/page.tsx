@@ -13,6 +13,7 @@ import {
   updateQuoteStatus,
 } from "@/lib/admin/leads";
 import { QUOTE_STATUSES } from "@/lib/admin/quote-status";
+import { isQuotePayment, wasNeverCharged } from "@/lib/admin/unpaid-payment";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import styles from "../../admin.module.scss";
@@ -98,6 +99,7 @@ type PaymentRow = {
   amount_cents: number;
   card_on_file: boolean;
   succeeded_at: string | null;
+  stripe_payment_intent_id: string | null;
   metadata: Record<string, unknown> | null;
 };
 
@@ -255,12 +257,25 @@ function deleteBlockReason(booking: BookingRow): string | null {
     return `Only draft or cancelled bookings can be deleted. Set this booking's status to Cancelled first.`;
   }
 
-  const payment = latestPayment(booking.payments);
+  const payment = (booking.payments ?? []).find((row) => !wasNeverCharged(row));
   if (payment) {
     return `This booking has a payment record (${paidLabel(payment)}), and payment history is never deletable — it is needed for tax reporting and dispute defense. Refunding it does not remove the record.`;
   }
 
   return null;
+}
+
+/**
+ * A website checkout the customer left without paying. Approved quotes waiting
+ * on payment stay in the main list, and so does anything staff has moved on.
+ */
+function isUnfinishedCheckout(booking: BookingRow): boolean {
+  const payments = booking.payments ?? [];
+  return (
+    (booking.status === "pending_payment" || booking.status === "cancelled") &&
+    payments.length > 0 &&
+    payments.every((row) => wasNeverCharged(row) && !isQuotePayment(row.metadata))
+  );
 }
 
 function supportsDumpsterAssignment(booking: BookingRow): boolean {
@@ -317,6 +332,130 @@ function availableDumpstersForBooking(
   });
 }
 
+function DeleteBookingCell({ booking }: Readonly<{ booking: BookingRow }>) {
+  const blocked = deleteBlockReason(booking);
+  if (!blocked) {
+    return (
+      <form action={deleteBooking}>
+        <input type="hidden" name="id" value={booking.id} />
+        <button
+          type="submit"
+          className={styles.iconDangerButton}
+          aria-label={`Delete booking ${booking.booking_number}`}
+          title={`Delete booking ${booking.booking_number}`}
+        >
+          <TrashIcon />
+        </button>
+      </form>
+    );
+  }
+  return (
+    <details className={styles.lockDisclosure}>
+      <summary
+        className={styles.lockedIcon}
+        aria-label={`Why booking ${booking.booking_number} cannot be deleted`}
+        title="Why can't this be deleted?"
+      >
+        <LockIcon />
+      </summary>
+      <p className={styles.lockReason}>{blocked}</p>
+    </details>
+  );
+}
+
+function UnfinishedCheckouts({ bookings }: Readonly<{ bookings: BookingRow[] }>) {
+  return (
+    <>
+      <h2 className={styles.cardTitle}>Unfinished checkouts</h2>
+      <p className={styles.cardSub}>
+        These customers reached the payment page but didn&apos;t pay. Nobody was
+        charged. Unpaid ones cancel on their own after about a day.
+      </p>
+      <div className={styles.tableWrap} style={{ marginBottom: "var(--space-6)" }}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Customer</th>
+              <th>Contact</th>
+              <th>Size</th>
+              <th>Wanted</th>
+              <th>Status</th>
+              <th>Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bookings.map((booking) => (
+              <tr key={booking.id}>
+                <td data-label="Booking #">
+                  <span className={styles.tableCellStack}>
+                    <Link
+                      href={`/admin/leads/${booking.id}`}
+                      className={styles.tableLink}
+                    >
+                      {booking.booking_number}
+                    </Link>
+                    <span className={styles.cellMeta}>
+                      {dateOnly(booking.created_at)}
+                    </span>
+                  </span>
+                </td>
+                <td data-label="Customer">
+                  <Link
+                    href={`/admin/leads/${booking.id}`}
+                    className={styles.tableLinkStrong}
+                  >
+                    {customerName(booking.customers)}
+                  </Link>
+                </td>
+                <td data-label="Contact" className={styles.cellWrap}>
+                  {booking.customers?.email ?? "—"}
+                  <br />
+                  {booking.customers?.phone ?? ""}
+                </td>
+                <td data-label="Size">
+                  {booking.service_items?.dumpster_sizes?.name ?? "—"}
+                </td>
+                <td data-label="Wanted">
+                  {booking.scheduled_start_at
+                    ? dateOnly(booking.scheduled_start_at)
+                    : "—"}
+                </td>
+                <td data-label="Status">
+                  <BookingStatusForm booking={booking} />
+                </td>
+                <td data-label="Delete">
+                  <DeleteBookingCell booking={booking} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function BookingStatusForm({ booking }: Readonly<{ booking: BookingRow }>) {
+  return (
+    <form action={updateBookingStatus} className={styles.inlineForm}>
+      <input type="hidden" name="id" value={booking.id} />
+      <AutoSubmitSelect
+        name="status"
+        defaultValue={booking.status}
+        className={styles.inlineSelect}
+        ariaLabel={`Status for booking ${booking.booking_number}`}
+      >
+        {BOOKING_STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {humanizeStatus(status)}
+          </option>
+        ))}
+      </AutoSubmitSelect>
+    </form>
+  );
+}
+
 export default async function LeadsPage({
   searchParams,
 }: Readonly<{ searchParams?: Promise<LeadsPageSearchParams> }>) {
@@ -334,7 +473,7 @@ export default async function LeadsPage({
     supabase
       .from("bookings")
       .select(
-        "id, booking_number, status, service_item_id, scheduled_start_at, scheduled_end_at, created_at, customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(latitude, longitude), service_items(dumpster_size_id, dumpster_sizes(name)), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number, finalized_at), payments(status, amount_cents, card_on_file, succeeded_at, metadata), dumpster_assignments(id, status, dumpsters(id, asset_number))",
+        "id, booking_number, status, service_item_id, scheduled_start_at, scheduled_end_at, created_at, customers(first_name, last_name, email, phone), customer_addresses!bookings_service_address_id_fkey(latitude, longitude), service_items(dumpster_size_id, dumpster_sizes(name)), booking_price_snapshots(total_cents, range_min_cents, range_max_cents, snapshot_type, revision_number, finalized_at), payments(status, amount_cents, card_on_file, succeeded_at, stripe_payment_intent_id, metadata), dumpster_assignments(id, status, dumpsters(id, asset_number))",
       )
       .order("created_at", { ascending: false })
       .limit(100),
@@ -363,7 +502,9 @@ export default async function LeadsPage({
   }
 
   const quotes = (quotesResult.data as QuoteRow[] | null) ?? [];
-  const bookings = (bookingsResult.data as BookingRow[] | null) ?? [];
+  const allBookings = (bookingsResult.data as BookingRow[] | null) ?? [];
+  const unfinishedCheckouts = allBookings.filter(isUnfinishedCheckout);
+  const bookings = allBookings.filter((booking) => !isUnfinishedCheckout(booking));
   const dumpsters =
     (dumpstersResult.data as DumpsterOption[] | null) ?? [];
   const activeAssignments =
@@ -520,24 +661,7 @@ export default async function LeadsPage({
                         )}
                       </td>
                       <td data-label="Status">
-                        <form
-                          action={updateBookingStatus}
-                          className={styles.inlineForm}
-                        >
-                          <input type="hidden" name="id" value={booking.id} />
-                          <AutoSubmitSelect
-                            name="status"
-                            defaultValue={booking.status}
-                            className={styles.inlineSelect}
-                            ariaLabel={`Status for booking ${booking.booking_number}`}
-                          >
-                            {BOOKING_STATUSES.map((status) => (
-                              <option key={status} value={status}>
-                                {humanizeStatus(status)}
-                              </option>
-                            ))}
-                          </AutoSubmitSelect>
-                        </form>
+                        <BookingStatusForm booking={booking} />
                       </td>
                       <td data-label="Dumpster">
                         {supportsDumpsterAssignment(booking) ? (
@@ -665,36 +789,7 @@ export default async function LeadsPage({
                         })()}
                       </td>
                       <td data-label="Delete">
-                        {(() => {
-                          const blocked = deleteBlockReason(booking);
-                          if (!blocked) {
-                            return (
-                              <form action={deleteBooking}>
-                                <input type="hidden" name="id" value={booking.id} />
-                                <button
-                                  type="submit"
-                                  className={styles.iconDangerButton}
-                                  aria-label={`Delete booking ${booking.booking_number}`}
-                                  title={`Delete booking ${booking.booking_number}`}
-                                >
-                                  <TrashIcon />
-                                </button>
-                              </form>
-                            );
-                          }
-                          return (
-                            <details className={styles.lockDisclosure}>
-                              <summary
-                                className={styles.lockedIcon}
-                                aria-label={`Why booking ${booking.booking_number} cannot be deleted`}
-                                title="Why can't this be deleted?"
-                              >
-                                <LockIcon />
-                              </summary>
-                              <p className={styles.lockReason}>{blocked}</p>
-                            </details>
-                          );
-                        })()}
+                        <DeleteBookingCell booking={booking} />
                       </td>
                     </tr>
                   );
@@ -704,6 +799,9 @@ export default async function LeadsPage({
           </table>
         )}
       </div>
+      {unfinishedCheckouts.length > 0 ? (
+        <UnfinishedCheckouts bookings={unfinishedCheckouts} />
+      ) : null}
       <h2 className={styles.cardTitle}>Quote requests</h2>
       <div className={styles.tableWrap}>
         {quotes.length === 0 ? (
