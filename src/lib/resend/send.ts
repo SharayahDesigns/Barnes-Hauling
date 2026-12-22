@@ -111,6 +111,7 @@ export async function sendPaymentReceiptEmails(input: {
   region: string;
   postalCode: string;
   subtotalCents: number;
+  discountCents: number;
   taxCents: number;
   totalCents: number;
   isTestMode: boolean;
@@ -193,6 +194,8 @@ export async function sendPaymentReceiptEmails(input: {
     deliveryDate: input.deliveryDate,
     address,
     subtotal: formatExactCents(input.subtotalCents),
+    discount:
+      input.discountCents > 0 ? `-${formatExactCents(input.discountCents)}` : null,
     tax: formatExactCents(input.taxCents),
     total,
     isTestMode: input.isTestMode,

@@ -254,6 +254,9 @@ export default async function BookingDetailPage({
   const subtotalCents = payment
     ? metadataCents(payment, "checkout_subtotal_cents")
     : null;
+  const discountCents = payment
+    ? metadataCents(payment, "checkout_discount_cents")
+    : null;
   const taxCents = payment ? metadataCents(payment, "checkout_total_tax_cents") : null;
 
   return (
@@ -342,6 +345,12 @@ export default async function BookingDetailPage({
                 <div className={styles.detailRow}>
                   <dt>Subtotal</dt>
                   <dd>{exactMoney(subtotalCents)}</dd>
+                </div>
+              )}
+              {discountCents !== null && discountCents > 0 && (
+                <div className={styles.detailRow}>
+                  <dt>Discount</dt>
+                  <dd>-{exactMoney(discountCents)}</dd>
                 </div>
               )}
               {taxCents !== null && (

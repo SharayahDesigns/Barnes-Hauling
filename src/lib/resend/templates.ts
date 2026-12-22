@@ -293,6 +293,7 @@ export function renderPaymentReceiptEmail(input: {
   deliveryDate: string;
   address: string;
   subtotal: string;
+  discount?: string | null;
   tax: string;
   total: string;
   isTestMode: boolean;
@@ -306,6 +307,7 @@ export function renderPaymentReceiptEmail(input: {
     { label: "Delivery date", value: input.deliveryDate },
     { label: "Address", value: input.address },
     { label: "Subtotal", value: input.subtotal },
+    ...(input.discount ? [{ label: "Discount", value: input.discount }] : []),
     { label: "Tax", value: input.tax },
     { label: "Total paid", value: input.total },
   ];
@@ -342,6 +344,7 @@ export function renderPaymentReceiptEmail(input: {
       `Delivery date: ${input.deliveryDate}`,
       `Address: ${input.address}`,
       `Subtotal: ${input.subtotal}`,
+      input.discount ? `Discount: ${input.discount}` : "",
       `Tax: ${input.tax}`,
       `Total paid: ${input.total}`,
       "",
