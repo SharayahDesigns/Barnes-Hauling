@@ -105,6 +105,7 @@ type BookingDetailRow = {
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -114,6 +115,7 @@ function formatDate(iso: string | null): string {
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Denver",
     month: "short",
     day: "numeric",
     year: "numeric",

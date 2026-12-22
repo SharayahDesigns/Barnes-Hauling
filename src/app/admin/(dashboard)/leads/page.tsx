@@ -161,13 +161,13 @@ function activeDumpsterId(booking: BookingRow): string | null {
 }
 
 /**
- * MM/DD/YYYY. Reformats the ISO date parts directly rather than going through
- * a Date object, which would shift a timestamp near midnight into the previous
- * or next day depending on the viewer's timezone. Accepts a full timestamp or a
- * bare YYYY-MM-DD.
+ * MM/DD/YYYY in Utah time. Timestamps are stored in UTC, where a 6pm pickup is
+ * already the next day, so they are converted first. A bare YYYY-MM-DD has no
+ * time to convert and is only reformatted.
  */
 function dateOnly(iso: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  const dayKey = iso.includes("T") ? denverDayKey(iso) : iso;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dayKey);
   if (!match) return iso;
   const [, year, month, day] = match;
   return `${month}/${day}/${year}`;

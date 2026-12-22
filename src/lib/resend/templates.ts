@@ -364,20 +364,34 @@ export function renderPaymentInternalAlertEmail(input: {
   phone: string;
   sizeLabel: string;
   deliveryDate: string;
+  pickupDate: string;
   address: string;
+  placementNotes: string | null;
+  dumpster: string | null;
+  discount: string | null;
   total: string;
   isTestMode: boolean;
   confirmed: boolean;
+  bookingUrl: string;
+  /** Google Maps link to the customer's placement pin, when they set one. */
+  mapsUrl: string | null;
 }): { html: string; text: string } {
   const rows = [
     { label: "Booking", value: `#${input.bookingNumber}` },
     { label: "Status", value: input.confirmed ? "Confirmed" : "Pending review" },
     { label: "Customer", value: input.customerName },
-    { label: "Email", value: input.email },
     { label: "Phone", value: input.phone },
+    { label: "Email", value: input.email },
     { label: "Container", value: input.sizeLabel },
-    { label: "Delivery date", value: input.deliveryDate },
+    {
+      label: "Dumpster",
+      value: input.dumpster ?? "Not assigned automatically. Assign one in the booking.",
+    },
+    { label: "Delivery", value: input.deliveryDate },
+    { label: "Pickup", value: input.pickupDate },
     { label: "Address", value: input.address },
+    { label: "Placement notes", value: input.placementNotes ?? "None" },
+    ...(input.discount ? [{ label: "Discount", value: input.discount }] : []),
     { label: "Total paid", value: input.total },
     { label: "Mode", value: input.isTestMode ? "Stripe sandbox (test)" : "Live" },
   ];
@@ -391,23 +405,21 @@ export function renderPaymentInternalAlertEmail(input: {
       preheader: `${heading} — #${input.bookingNumber}`,
       heading,
       intro: input.confirmed
-        ? "A customer completed checkout and the booking is confirmed. Assign a container for the delivery date."
+        ? "A customer completed checkout and the booking is confirmed."
         : "A customer completed checkout. The booking is pending review until staff confirms the delivery date and assigns a container.",
-      body: detailsTable(rows),
+      body: [
+        actionButton(input.bookingUrl, "View booking and placement map"),
+        input.mapsUrl ? actionButton(input.mapsUrl, "Open pin in Google Maps") : "",
+        detailsTable(rows),
+      ].join(""),
     }),
     text: [
       heading,
       "",
-      `Booking: #${input.bookingNumber}`,
-      `Status: ${input.confirmed ? "Confirmed" : "Pending review"}`,
-      `Customer: ${input.customerName}`,
-      `Email: ${input.email}`,
-      `Phone: ${input.phone}`,
-      `Container: ${input.sizeLabel}`,
-      `Delivery date: ${input.deliveryDate}`,
-      `Address: ${input.address}`,
-      `Total paid: ${input.total}`,
-      `Mode: ${input.isTestMode ? "Stripe sandbox (test)" : "Live"}`,
+      `View booking: ${input.bookingUrl}`,
+      ...(input.mapsUrl ? [`Placement pin: ${input.mapsUrl}`] : []),
+      "",
+      ...rows.map(({ label, value }) => `${label}: ${value}`),
     ].join("\n"),
   };
 }

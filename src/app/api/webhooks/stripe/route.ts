@@ -1,7 +1,7 @@
 import Stripe from "stripe";
 
 import { isQuotePayment, wasNeverCharged } from "@/lib/admin/unpaid-payment";
-import { agreementPath, getOrCreateRentalAgreement } from "@/lib/agreements/records";
+import { agreementPath, formatDenverLongDate, getOrCreateRentalAgreement } from "@/lib/agreements/records";
 import { autoAssignDumpster } from "@/lib/booking/auto-assign";
 import { denverDate } from "@/lib/booking/records";
 import { sendPaymentReceiptEmails } from "@/lib/resend/send";
@@ -206,7 +206,7 @@ async function handleCheckoutCompleted(
     .eq("id", payment.data.booking_id)
     .eq("status", "pending_payment")
     .select(
-      "booking_number, scheduled_start_at, scheduled_end_at, customer_id, service_address_id, service_item_id",
+      "booking_number, scheduled_start_at, scheduled_end_at, customer_id, service_address_id, service_item_id, customer_instructions",
     );
 
   const booking = transition.data?.[0];
@@ -238,6 +238,7 @@ async function handleCheckoutCompleted(
           ?.size_key as string | undefined) ?? null,
       isTestMode: Boolean(payment.data.is_test_mode),
       confirmed: nextStatus === "confirmed",
+      dumpster: assignment.ok ? assignment.assetNumber : null,
     });
   } catch (error) {
     // The payment and status change are already durable. A failed email must
@@ -451,8 +452,10 @@ async function recordPriceSnapshot(
 type PaidBooking = {
   booking_number: number;
   scheduled_start_at: string | null;
+  scheduled_end_at: string | null;
   customer_id: string;
   service_address_id: string;
+  customer_instructions: string | null;
 };
 
 async function sendPaidBookingEmails(
@@ -467,6 +470,7 @@ async function sendPaidBookingEmails(
     sizeKey: string | null;
     isTestMode: boolean;
     confirmed: boolean;
+    dumpster: string | null;
   },
 ) {
   // The receipt links to the rental agreement. If it can't be created, the
@@ -489,7 +493,7 @@ async function sendPaidBookingEmails(
       .maybeSingle(),
     supabase
       .from("customer_addresses")
-      .select("address_line_1, address_line_2, city, region, postal_code")
+      .select("address_line_1, address_line_2, city, region, postal_code, latitude, longitude")
       .eq("id", booking.service_address_id)
       .maybeSingle(),
   ]);
@@ -498,6 +502,12 @@ async function sendPaidBookingEmails(
     console.error("Receipt skipped: missing customer or address record");
     return;
   }
+
+  const { latitude, longitude } = address.data;
+  const mapsUrl =
+    latitude != null && longitude != null
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`
+      : null;
 
   await sendPaymentReceiptEmails({
     bookingNumber: booking.booking_number,
@@ -521,6 +531,14 @@ async function sendPaidBookingEmails(
     isTestMode: amounts.isTestMode,
     confirmed: amounts.confirmed,
     agreementUrl,
+    staff: {
+      deliveryDate: formatDenverLongDate(booking.scheduled_start_at),
+      pickupDate: formatDenverLongDate(booking.scheduled_end_at),
+      placementNotes: booking.customer_instructions,
+      dumpster: amounts.dumpster,
+      bookingUrl: new URL(`/admin/leads/${amounts.bookingId}`, getSiteUrl()).toString(),
+      mapsUrl,
+    },
   });
 }
 
