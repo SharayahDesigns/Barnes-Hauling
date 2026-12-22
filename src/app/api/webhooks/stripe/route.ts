@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 
+import { isQuotePayment, wasNeverCharged } from "@/lib/admin/unpaid-payment";
 import { agreementPath, getOrCreateRentalAgreement } from "@/lib/agreements/records";
 import { autoAssignDumpster } from "@/lib/booking/auto-assign";
 import { denverDate } from "@/lib/booking/records";
@@ -64,10 +65,9 @@ export async function POST(request: Request) {
         );
         break;
       case "checkout.session.expired":
-        await markPaymentStatus(
+        await handleCheckoutExpired(
           supabase,
-          (event.data.object as Stripe.Checkout.Session).id,
-          "canceled",
+          event.data.object as Stripe.Checkout.Session,
         );
         break;
       case "checkout.session.async_payment_failed":
@@ -522,6 +522,41 @@ async function sendPaidBookingEmails(
     confirmed: amounts.confirmed,
     agreementUrl,
   });
+}
+
+/**
+ * The customer left Stripe without paying and the session has now closed, so
+ * the booking can never be paid from it. Cancel it so it stops counting against
+ * delivery capacity. Approved quotes stay open: their emailed link starts a new
+ * session on each visit.
+ */
+async function handleCheckoutExpired(
+  supabase: ReturnType<typeof createAdminClient>,
+  session: Stripe.Checkout.Session,
+) {
+  await markPaymentStatus(supabase, session.id, "canceled");
+
+  const payment = await supabase
+    .from("payments")
+    .select("booking_id, status, succeeded_at, stripe_payment_intent_id, metadata")
+    .eq("stripe_checkout_session_id", session.id)
+    .maybeSingle();
+  if (payment.error) throw new Error(payment.error.message);
+  if (!payment.data || !wasNeverCharged(payment.data)) return;
+  if (isQuotePayment(payment.data.metadata as Record<string, unknown> | null)) return;
+
+  const cancelled = await supabase
+    .from("bookings")
+    .update({ status: "cancelled" })
+    .eq("id", payment.data.booking_id)
+    .eq("status", "pending_payment")
+    .select("id");
+  if (cancelled.error) throw new Error(cancelled.error.message);
+  // Staff already moved it on, for example after taking cash. Leave it alone.
+  if (!cancelled.data?.length) return;
+
+  // Staff may have held a container by hand while it was still pending.
+  await releaseContainer(supabase, payment.data.booking_id);
 }
 
 async function markPaymentStatus(

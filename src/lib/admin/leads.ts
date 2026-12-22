@@ -7,10 +7,12 @@ import { z } from "zod";
 import { requireStaff } from "@/lib/auth/staff";
 import { resolveDumpsterServiceId } from "@/lib/booking/records";
 import { getStripe } from "@/lib/stripe/client";
+import { closeUnpaidCheckout } from "@/lib/stripe/close-checkout";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { BOOKING_STATUSES } from "./booking-status";
 import { QUOTE_STATUSES } from "./quote-status";
+import { wasNeverCharged } from "./unpaid-payment";
 
 const PRODUCTION_BOOKING_STATUSES = new Set([
   "confirmed",
@@ -211,6 +213,52 @@ export async function updateQuoteStatus(formData: FormData): Promise<void> {
   redirect(leadsPathWithMessage("notice", "Quote status updated."));
 }
 
+type UnpaidCheck =
+  | { ok: true; paymentIds: string[]; charged: boolean }
+  | { ok: false; error: string };
+
+/**
+ * Closes any Stripe page the customer could still pay on. Returns the ids of
+ * the payment rows that never took money; charged payments are left alone.
+ */
+async function closeUnpaidCheckouts(
+  supabase: ReturnType<typeof createAdminClient>,
+  bookingId: string,
+): Promise<UnpaidCheck> {
+  const result = await supabase
+    .from("payments")
+    .select("id, status, succeeded_at, stripe_payment_intent_id, stripe_checkout_session_id")
+    .eq("booking_id", bookingId);
+  if (result.error) return { ok: false, error: "Could not check payment records." };
+
+  const payments = result.data ?? [];
+  const unpaid = payments.filter((payment) => wasNeverCharged(payment));
+
+  for (const payment of unpaid) {
+    if (!payment.stripe_checkout_session_id) continue;
+    const outcome = await closeUnpaidCheckout(payment.stripe_checkout_session_id);
+    if (outcome === "paid") {
+      return {
+        ok: false,
+        error:
+          "This customer has finished paying in Stripe. Refresh in a minute to see the payment, then refund it if you still want to cancel.",
+      };
+    }
+    if (outcome === "unknown") {
+      return {
+        ok: false,
+        error: "Could not close this customer's Stripe payment page. Please try again.",
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    paymentIds: unpaid.map((payment) => payment.id),
+    charged: unpaid.length < payments.length,
+  };
+}
+
 export async function updateBookingStatus(formData: FormData): Promise<void> {
   await requireStaff();
   const id = String(formData.get("id") ?? "");
@@ -219,6 +267,11 @@ export async function updateBookingStatus(formData: FormData): Promise<void> {
     redirect(leadsPathWithMessage("error", "Could not update that booking status."));
   }
   const supabase = createAdminClient();
+
+  if (status === "cancelled") {
+    const closed = await closeUnpaidCheckouts(supabase, id);
+    if (!closed.ok) redirect(leadsPathWithMessage("error", closed.error));
+  }
 
   const bookingUpdate = await supabase
     .from("bookings")
@@ -804,23 +857,33 @@ export async function deleteBooking(formData: FormData): Promise<void> {
     );
   }
 
-  // Payments are never deletable, and bookings are referenced with ON DELETE
-  // RESTRICT, so a paid booking cannot be removed. Say so instead of failing
-  // silently.
-  const payments = await supabase
-    .from("payments")
-    .select("id", { count: "exact", head: true })
-    .eq("booking_id", id);
-  if (payments.error && payments.error.code !== "42P01") {
-    redirect(leadsPathWithMessage("error", "Could not check payment records."));
-  }
-  if ((payments.count ?? 0) > 0) {
+  // A payment that took money is never deletable, and bookings are referenced
+  // with ON DELETE RESTRICT, so a paid booking cannot be removed. Rows left by an
+  // abandoned checkout can go; the database guard enforces the same rule.
+  const unpaid = await closeUnpaidCheckouts(supabase, id);
+  if (!unpaid.ok) redirect(leadsPathWithMessage("error", unpaid.error));
+  if (unpaid.charged) {
     redirect(
       leadsPathWithMessage(
         "error",
-        `Booking #${bookingNumber} has a payment record and cannot be deleted. Cancel it instead.`,
+        `Booking #${bookingNumber} has a payment on record and cannot be deleted.`,
       ),
     );
+  }
+  if (unpaid.paymentIds.length > 0) {
+    // First, so a refusal here leaves everything else on the booking intact.
+    const removedPayments = await supabase
+      .from("payments")
+      .delete()
+      .in("id", unpaid.paymentIds);
+    if (removedPayments.error) {
+      redirect(
+        leadsPathWithMessage(
+          "error",
+          `Could not delete booking #${bookingNumber}: ${removedPayments.error.message}`,
+        ),
+      );
+    }
   }
 
   const files = await deleteAttachedFiles(supabase, "booking_id", id);
